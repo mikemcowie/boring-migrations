@@ -1,0 +1,113 @@
+[project]
+name = "boring-migrations"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mike Cowie", email = "mikemcowie@noreply.codeberg.org" }
+]
+requires-python = ">=3.15"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ipython>=9.19.1",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+target-version = "py315"
+line-length = 88
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = [
+    "A",     # flake8-builtins: shadowing Python built-ins
+    "ANN",   # flake8-annotations: function and method annotations
+    "ASYNC", # flake8-async: async and await usage
+    "B",     # flake8-bugbear: likely bugs and design pitfalls
+    "BLE",   # flake8-blind-except: overly broad exception handling
+    "C4",    # flake8-comprehensions: unnecessary or rewriteable comprehensions
+    "C90",   # mccabe: cyclomatic complexity
+    "D",     # pydocstyle: docstrings
+    "DTZ",   # flake8-datetimez: timezone-aware datetime handling
+    "E",     # pycodestyle: whitespace and other style errors
+    "EM",    # flake8-errmsg: exception message construction
+    "ERA",   # eradicate: commented-out code
+    "EXE",   # flake8-executable: executable-file metadata
+    "F",     # Pyflakes: unresolved and unused names
+    "FA",    # flake8-future-annotations: postponed annotation usage
+    "FBT",   # flake8-boolean-trap: positional boolean arguments
+    "FLY",   # flynt: unnecessary string formatting
+    "FURB",  # refurb: modernization opportunities
+    "G",     # flake8-logging-format: logging format-string issues
+    "I",     # isort: import sorting
+    "ICN",   # flake8-import-conventions: conventional import aliases
+    "INP",   # flake8-no-pep420: implicit namespace packages
+    "INT",   # flake8-gettext: gettext usage
+    "ISC",   # flake8-implicit-str-concat: implicit string concatenation
+    "LOG",   # flake8-logging: logging best practices
+    "N",     # pep8-naming: naming conventions
+    "NPY",   # NumPy-specific: NumPy deprecations and conventions
+    "PD",    # pandas-vet: pandas-specific usage
+    "PERF",  # Perflint: common performance anti-patterns
+    "PGH",   # pygrep-hooks: blanket noqa comments and type-ignore usage
+    "PIE",   # flake8-pie: unnecessary code and common patterns
+    "PL",    # Pylint: broad correctness and maintainability checks
+    "PT",    # flake8-pytest-style: pytest test conventions
+    "PTH",   # flake8-use-pathlib: prefer pathlib over os.path
+    "PYI",   # flake8-pyi: stub-file conventions
+    "Q",     # flake8-quotes: string quote consistency
+    "RET",   # flake8-return: unnecessary or inconsistent return statements
+    "RSE",   # flake8-raise: exception raising
+    "RUF",   # Ruff-specific: package and source conventions
+    "S",     # flake8-bandit: security-sensitive patterns
+    "SIM",   # flake8-simplify: simplifiable control flow
+    "SLF",   # flake8-self: private-member access
+    "SLOT",  # flake8-slots: classes that may use __slots__
+    "T10",   # flake8-debugger: debugger statements
+    "T20",   # flake8-print: print statements
+    "TC",    # flake8-type-checking: type-only imports
+    "TD",    # flake8-todos: TODO and FIXME formatting
+    "TID",   # flake8-tidy-imports: import placement and relative imports
+    "TRY",   # tryceratops: exception and try-block design
+    "UP",    # pyupgrade: modern Python syntax
+    "W",     # pycodestyle: warning-level style issues
+    "YTT",   # flake8-2020: version and sys.version handling
+]
+ignore = [
+    "COM812", # formatter: conflicting trailing-comma insertion
+    "ISC001", # formatter: conflicting implicit-concatenation formatting
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101", # pytest assertions are intentional
+]
+"src/**/__init__.py" = [
+    "D104", # package docstrings are optional
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["boring_migrations"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.15"
+include = ["src", "tests"]
+exclude = [".venv", "**/__pycache__"]
+venvPath = "."
+venv = ".venv"

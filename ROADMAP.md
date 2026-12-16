@@ -67,4 +67,4 @@ The scheme from 0.0.4 is extended to support the following additional operations
 
 ## 0.1 - Published
 
-A publish pipeline is created
+The package is published.
