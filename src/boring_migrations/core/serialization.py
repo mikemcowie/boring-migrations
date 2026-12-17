@@ -34,7 +34,7 @@ class _MetadataPayload(BaseModel):
     tables: tuple[_TablePayload, ...]
 
 
-def serialize_metadata(metadata: sa.MetaData) -> JsonObject:
+def serialize_metadata(*, metadata: sa.MetaData) -> JsonObject:
     """Serialize SQLAlchemy metadata into a JSON-compatible mapping.
 
     Args:
@@ -46,14 +46,14 @@ def serialize_metadata(metadata: sa.MetaData) -> JsonObject:
     tables = tuple(
         _TablePayload(
             name=table.name,
-            columns=tuple(_serialize_column(column) for column in table.columns),
+            columns=tuple(_serialize_column(column=column) for column in table.columns),
         )
         for table in metadata.tables.values()
     )
     return _MetadataPayload(tables=tables).model_dump(mode="json")
 
 
-def deserialize_metadata(payload: JsonObject) -> sa.MetaData:
+def deserialize_metadata(*, payload: JsonObject) -> sa.MetaData:
     """Deserialize SQLAlchemy metadata from a JSON-compatible mapping.
 
     Args:
@@ -69,13 +69,13 @@ def deserialize_metadata(payload: JsonObject) -> sa.MetaData:
         sa.Table(
             table.name,
             metadata,
-            *(_deserialize_column(column) for column in table.columns),
+            *(_deserialize_column(payload=column) for column in table.columns),
         )
 
     return metadata
 
 
-def _serialize_column(column: sa.Column[object]) -> _ColumnPayload:
+def _serialize_column(*, column: sa.Column[object]) -> _ColumnPayload:
     if isinstance(column.type, sa.Integer):
         type_name = "integer"
         length = None
@@ -97,7 +97,7 @@ def _serialize_column(column: sa.Column[object]) -> _ColumnPayload:
     )
 
 
-def _deserialize_column(payload: _ColumnPayload) -> sa.Column[object]:
+def _deserialize_column(*, payload: _ColumnPayload) -> sa.Column[object]:
     if payload.type == "integer":
         column_type: object = sa.Integer()
     elif payload.type == "string":
