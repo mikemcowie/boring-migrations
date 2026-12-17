@@ -7,7 +7,10 @@ authors = [
     { name = "Mike Cowie", email = "mikemcowie@noreply.codeberg.org" }
 ]
 requires-python = ">=3.15"
-dependencies = []
+dependencies = [
+    "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.10",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
