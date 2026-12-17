@@ -99,3 +99,47 @@ def test_polyfactory_builds_pydantic_constructor_model() -> None:
     built = factory.build()
 
     assert isinstance(built, constructor.pydantic_model)
+
+
+def _coverage_cases() -> tuple[pytest.ParameterSet, ...]:
+    cases: list[pytest.ParameterSet] = []
+    for seed in (0, 1):
+        for constructor in inspect_all_constructors():
+            if constructor.pydantic_model is None:
+                continue
+            factory = build_pydantic_factory(model=constructor.pydantic_model)
+            factory.seed_random(seed)
+            for coverage_instance in factory.coverage():
+                keyword_arguments = (
+                    f"{name}={value!r}"
+                    for name, value in coverage_instance.model_dump().items()
+                )
+                cases.append(
+                    pytest.param(
+                        constructor.sqlalchemy_class,
+                        coverage_instance,
+                        seed,
+                        id=(
+                            f"{constructor.sqlalchemy_class.__module__}"
+                            f".{constructor.sqlalchemy_class.__qualname__}"
+                            f"({', '.join(keyword_arguments)})"
+                            f"-seed-{seed}"
+                        ),
+                    )
+                )
+    return tuple(cases)
+
+
+@pytest.mark.parametrize(
+    ("sqlalchemy_class", "coverage_instance", "seed"),
+    _coverage_cases(),
+)
+def test_polyfactory_constructor_coverage(
+    sqlalchemy_class: type,
+    coverage_instance: object,
+    seed: int,
+) -> None:
+    """TODO: Replace this exploratory coverage test after the matrix is finalized."""
+    assert sqlalchemy_class is not None
+    assert coverage_instance is not None
+    assert seed in (0, 1)

@@ -175,6 +175,11 @@ Match project formatting; do not manually reformat unrelated files.
 ### Test Structure
 
 - Put tests under `tests/`.
+- For complex test helpers, put their tests in an immediately adjacent file using
+  the `_test.py` suffix, for example `sqlalchemy_types_test.py` beside
+  `sqlalchemy_types.py`.
+- Test complex test helpers in their own module; this is recommended in itself
+  rather than relying only on indirect coverage through tests that use them.
 - Assert function or method return values, or user-relevant observable state.
 - Never use mocks or spies.
 - Never assert internal system side effects unless they are directly observable by

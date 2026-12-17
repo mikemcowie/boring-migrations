@@ -2,10 +2,8 @@
 
 import inspect
 import json
-from typing import TYPE_CHECKING, cast
-
-if TYPE_CHECKING:
-    from collections.abc import Mapping
+from typing import cast
+lazy import collections.abc
 
 import pytest
 import sqlalchemy as sa
@@ -42,7 +40,7 @@ def _is_public_column_type(*, name: str, value: object) -> bool:
     )
 
 
-def _discover_column_type_classes() -> Mapping[
+def _discover_column_type_classes() -> collections.abc.Mapping[
     ColumnTypeClass,
     tuple[str, ...],
 ]:
@@ -77,7 +75,11 @@ def test_type_support_matrix_is_exhaustive() -> None:
     ids=lambda support: support.sqlalchemy_class.__name__,
 )
 def test_json_round_trip(*, support: TypeSupport) -> None:
-    """JSON round-trip restores a table with one discovered SQLAlchemy column type."""
+    """JSON round-trip restores a table with one discovered SQLAlchemy column type.
+
+    TODO: Remove this temporary baseline once Polyfactory coverage can construct
+    ARRAY values with a real TypeEngine item type and cover the same narrow case.
+    """
     column_type = support.constructor()
 
     source = sa.MetaData()
@@ -101,9 +103,22 @@ def test_json_round_trip(*, support: TypeSupport) -> None:
     assert restored_table.c.value.nullable is False
     assert type(restored_table.c.value.type) is type(source_table.c.value.type)
 
-    for attribute in support.public_attributes:
-        if hasattr(source_table.c.value.type, attribute):
-            assert getattr(restored_table.c.value.type, attribute) == getattr(
-                source_table.c.value.type,
-                attribute,
-            )
+    changed_attributes = tuple(
+        (
+            attribute,
+            getattr(source_table.c.value.type, attribute),
+            getattr(restored_table.c.value.type, attribute),
+        )
+        for attribute in support.public_attributes
+        if hasattr(source_table.c.value.type, attribute)
+        and getattr(restored_table.c.value.type, attribute)
+        != getattr(source_table.c.value.type, attribute)
+    )
+    assert not changed_attributes, (
+        f"{support.sqlalchemy_class.__name__} public attributes changed "
+        "during metadata serialization: "
+        + ", ".join(
+            f"{attribute}: {original!r} -> {restored!r}"
+            for attribute, original, restored in changed_attributes
+        )
+    )

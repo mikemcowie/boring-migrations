@@ -22,6 +22,8 @@ include each supported type's constructor parameters and options, including nest
 types such as `ARRAY`.
 * TODO: Add introspective tests that verify each supported type's constructor parameters and public
   attributes are represented explicitly, including exact argument and attribute allowlists.
+* TODO: Replace the temporary 0-argument SQLAlchemy round-trip baseline once Polyfactory coverage
+  generates concrete nested types, especially a valid `ARRAY` item type.
 
 ## 0.0.3 - Serialization: Round-trip indexes and constraints
 
