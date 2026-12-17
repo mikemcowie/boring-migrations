@@ -1,6 +1,7 @@
 """Test machinery for inspecting SQLAlchemy column constructors."""
 
 import inspect
+import itertools
 import sys
 import typing
 from dataclasses import dataclass
@@ -8,6 +9,8 @@ from enum import StrEnum
 from typing import Any, cast
 
 import sqlalchemy as sa
+import sqlalchemy.dialects.postgresql as pg
+import sqlalchemy.dialects.sqlite as sl
 from polyfactory.factories.pydantic_factory import ModelFactory
 from pydantic import BaseModel, ConfigDict, create_model
 
@@ -63,7 +66,8 @@ def discover_column_type_classes() -> tuple[ColumnTypeClass, ...]:
     return tuple(
         dict.fromkeys(
             cast("ColumnTypeClass", value)
-            for name, value in vars(sa).items()
+            for namespace in (sa, sl, pg)
+            for name, value in vars(namespace).items()
             if not name.startswith("_")
             and inspect.isclass(value)
             and issubclass(value, sa.types.TypeEngine)
@@ -237,3 +241,35 @@ def build_pydantic_factory[T: BaseModel](
         "type[ModelFactory[T]]",
         ModelFactory.create_factory(model=model),
     )
+
+
+def expand_boolean_coverage[T: BaseModel](
+    *,
+    model: type[T],
+    coverage_instances: tuple[T, ...],
+) -> tuple[T, ...]:
+    """Expand coverage instances to include both values for boolean fields."""
+    boolean_fields = tuple(
+        name for name, field in model.model_fields.items() if field.annotation is bool
+    )
+    if not boolean_fields:
+        return coverage_instances
+
+    expanded: list[T] = []
+    seen: set[frozenset[tuple[str, Any]]] = set()
+    for instance in coverage_instances:
+        for values_for_fields in itertools.product(
+            (False, True), repeat=len(boolean_fields)
+        ):
+            values = instance.model_dump()
+            candidate = model.model_validate(
+                {
+                    **values,
+                    **dict(zip(boolean_fields, values_for_fields, strict=True)),
+                }
+            )
+            signature = frozenset(candidate.model_dump().items())
+            if signature not in seen:
+                seen.add(signature)
+                expanded.append(candidate)
+    return tuple(expanded)

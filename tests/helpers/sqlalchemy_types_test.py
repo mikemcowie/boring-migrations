@@ -10,6 +10,7 @@ import sqlalchemy as sa
 
 from tests.helpers.sqlalchemy_types import (
     build_pydantic_factory,
+    expand_boolean_coverage,
     inspect_all_constructors,
     inspect_constructor,
 )
@@ -109,7 +110,11 @@ def _coverage_cases() -> tuple[pytest.ParameterSet, ...]:
                 continue
             factory = build_pydantic_factory(model=constructor.pydantic_model)
             factory.seed_random(seed)
-            for coverage_instance in factory.coverage():
+            coverage_instances = expand_boolean_coverage(
+                model=constructor.pydantic_model,
+                coverage_instances=tuple(factory.coverage()),
+            )
+            for coverage_instance in coverage_instances:
                 keyword_arguments = (
                     f"{name}={value!r}"
                     for name, value in coverage_instance.model_dump().items()

@@ -7,6 +7,8 @@ lazy import collections.abc
 
 import pytest
 import sqlalchemy as sa
+import sqlalchemy.dialects.postgresql as pg
+import sqlalchemy.dialects.sqlite as sl
 
 from boring_migrations.core.serialization import (
     TYPE_SUPPORT_MATRIX,
@@ -46,7 +48,8 @@ def _discover_column_type_classes() -> collections.abc.Mapping[
 ]:
     public_column_types = tuple(
         (cast("ColumnTypeClass", value), name)
-        for name, value in vars(sa).items()
+        for namespace in (sa, sl, pg)
+        for name, value in vars(namespace).items()
         if _is_public_column_type(name=name, value=value)
     )
     return {
@@ -72,7 +75,9 @@ def test_type_support_matrix_is_exhaustive() -> None:
 @pytest.mark.parametrize(
     "support",
     TYPE_SUPPORT_MATRIX,
-    ids=lambda support: support.sqlalchemy_class.__name__,
+    ids=lambda support: (
+        f"{support.sqlalchemy_class.__module__}.{support.sqlalchemy_class.__qualname__}"
+    ),
 )
 def test_json_round_trip(*, support: TypeSupport) -> None:
     """JSON round-trip restores a table with one discovered SQLAlchemy column type.

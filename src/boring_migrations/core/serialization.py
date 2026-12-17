@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from typing import Self, cast
 
 import sqlalchemy as sa
+import sqlalchemy.dialects.postgresql as pg
+import sqlalchemy.dialects.sqlite as sl
 from pydantic import BaseModel, ConfigDict
 
 from boring_migrations.core.constants import EXCLUDED_COLUMN_TYPE_CLASSES
@@ -32,25 +34,30 @@ class TypeSupport:
     public_attributes: tuple[str, ...]
 
 
-def _no_argument_constructor(
+def _get_type_constructor(
     *,
     sqlalchemy_class: _ColumnTypeClass,
 ) -> _ColumnTypeFactory:
-    def construct() -> _ColumnType:
-        return sqlalchemy_class()
-
-    return construct
-
-
-def _array_constructor() -> _ColumnType:
-    return cast("_ColumnType", sa.ARRAY(sa.Integer()))
+    match sqlalchemy_class:
+        case _ if sqlalchemy_class is sa.ARRAY:
+            return lambda: cast("_ColumnType", sa.ARRAY(sa.Integer()))
+        case _ if sqlalchemy_class is pg.ARRAY:
+            return lambda: cast("_ColumnType", pg.ARRAY(sa.Integer()))
+        case _ if sqlalchemy_class is pg.DOMAIN:
+            return lambda: cast(
+                "_ColumnType",
+                pg.DOMAIN("example_domain", sa.Integer()),
+            )
+        case _:
+            return sqlalchemy_class
 
 
 def _discover_supported_column_types() -> tuple[_ColumnTypeClass, ...]:
     return tuple(
         dict.fromkeys(
             cast("_ColumnTypeClass", value)
-            for name, value in vars(sa).items()
+            for namespace in (sa, sl, pg)
+            for name, value in vars(namespace).items()
             if not name.startswith("_")
             and inspect.isclass(value)
             and issubclass(value, sa.types.TypeEngine)
@@ -77,6 +84,16 @@ _PUBLIC_TYPE_ATTRIBUTES: Mapping[_ColumnTypeClass, tuple[str, ...]] = {
         (sa.UUID, ("as_uuid", "native_uuid")),
         (sa.Uuid, ("as_uuid", "native_uuid")),
         (sa.Interval, ("native", "second_precision", "day_precision")),
+        (sl.DATE, ("storage_format", "regexp")),
+        (sl.DATETIME, ("timezone",)),
+        (sl.TIME, ("timezone",)),
+        (sl.JSON, ("none_as_null",)),
+        (sl.JSONB, ("none_as_null",)),
+        (pg.JSON, ("none_as_null",)),
+        (pg.JSONB, ("none_as_null",)),
+        (pg.TIME, ("timezone", "precision")),
+        (pg.TIMESTAMP, ("timezone", "precision")),
+        (pg.DOMAIN, ("name", "collation", "not_null")),
     )
 }
 
@@ -84,15 +101,11 @@ _PUBLIC_TYPE_ATTRIBUTES: Mapping[_ColumnTypeClass, tuple[str, ...]] = {
 TYPE_SUPPORT_MATRIX = tuple(
     TypeSupport(
         sqlalchemy_class=sqlalchemy_class,
-        constructor=(
-            _array_constructor
-            if sqlalchemy_class is sa.ARRAY
-            else _no_argument_constructor(
-                sqlalchemy_class=sqlalchemy_class,
-            )
+        constructor=_get_type_constructor(
+            sqlalchemy_class=sqlalchemy_class,
         ),
         public_attributes=_PUBLIC_TYPE_ATTRIBUTES.get(
-            cast("_ColumnTypeClass", sqlalchemy_class),
+            sqlalchemy_class,
             (),
         ),
     )
@@ -139,7 +152,10 @@ class _TypePayload(BaseModel):
             }
 
         return cls(
-            name=support.sqlalchemy_class.__name__,
+            name=(
+                f"{support.sqlalchemy_class.__module__}"
+                f".{support.sqlalchemy_class.__qualname__}"
+            ),
             arguments=arguments,
         )
 
@@ -148,19 +164,25 @@ class _TypePayload(BaseModel):
             (
                 candidate
                 for candidate in TYPE_SUPPORT_MATRIX
-                if candidate.sqlalchemy_class.__name__ == self.name
+                if (
+                    f"{candidate.sqlalchemy_class.__module__}"
+                    f".{candidate.sqlalchemy_class.__qualname__}"
+                )
+                == self.name
             ),
             None,
         )
         if support is None:
             raise ValueError(self.name)
 
-        if support.sqlalchemy_class is sa.ARRAY:
+        if support.sqlalchemy_class in (sa.ARRAY, pg.ARRAY):
             item_payload = self.arguments.get("item_type")
             if not isinstance(item_payload, Mapping):
                 msg = "ARRAY item_type"
                 raise ValueError(msg)
             item_type = _TypePayload.model_validate(item_payload).to_sa()
+            if support.sqlalchemy_class is pg.ARRAY:
+                return cast("_ColumnType", pg.ARRAY(item_type))
             return cast("_ColumnType", sa.ARRAY(item_type))
 
         return support.constructor()
