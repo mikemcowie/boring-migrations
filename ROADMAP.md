@@ -1,6 +1,6 @@
 # Roadmap
 
-## 0.0.1 - Basic repository infrastructure
+## 0.0.1 - Basic repository infrastructure (Complete)
 
 * Development packages, linters, type checkers, pre-commit (or rather prek), and a basic CI development pipeline are set up.
 * The initial roadmap and design are committed.
