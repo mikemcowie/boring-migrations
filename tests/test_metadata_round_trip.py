@@ -7,6 +7,9 @@ lazy import collections.abc
 
 import pytest
 import sqlalchemy as sa
+import sqlalchemy.dialects.mssql as ms
+import sqlalchemy.dialects.mysql as my
+import sqlalchemy.dialects.oracle as or_
 import sqlalchemy.dialects.postgresql as pg
 import sqlalchemy.dialects.sqlite as sl
 
@@ -48,7 +51,7 @@ def _discover_column_type_classes() -> collections.abc.Mapping[
 ]:
     public_column_types = tuple(
         (cast("ColumnTypeClass", value), name)
-        for namespace in (sa, sl, pg)
+        for namespace in (sa, ms, my, or_, pg, sl)
         for name, value in vars(namespace).items()
         if _is_public_column_type(name=name, value=value)
     )

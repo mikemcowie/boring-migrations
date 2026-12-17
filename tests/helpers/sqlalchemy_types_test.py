@@ -13,6 +13,7 @@ from tests.helpers.sqlalchemy_types import (
     expand_boolean_coverage,
     inspect_all_constructors,
     inspect_constructor,
+    inspect_public_attributes,
 )
 
 
@@ -33,6 +34,27 @@ def test_string_constructor_model_contains_public_parameters() -> None:
         "collation",
         "collation_schema",
     }
+
+
+def test_public_attributes_are_discovered_for_known_special_values() -> None:
+    """Public constructor-backed state is discovered with special fields skipped."""
+    string_attributes = inspect_public_attributes(
+        sqlalchemy_class=cast(
+            "type[sa.types.TypeEngine[object]]",
+            sa.String,
+        ),
+    )
+    pickle_attributes = inspect_public_attributes(
+        sqlalchemy_class=cast(
+            "type[sa.types.TypeEngine[object]]",
+            sa.PickleType,
+        ),
+    )
+
+    assert string_attributes == ("collation", "collation_schema", "length")
+    assert "pickler" not in pickle_attributes
+    assert "comparator" not in pickle_attributes
+    assert "protocol" not in pickle_attributes
 
 
 def test_variadic_constructors_are_reported() -> None:

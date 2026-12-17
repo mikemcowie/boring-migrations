@@ -8,11 +8,17 @@ from dataclasses import dataclass
 from typing import Self, cast
 
 import sqlalchemy as sa
+import sqlalchemy.dialects.mssql as ms
+import sqlalchemy.dialects.mysql as my
+import sqlalchemy.dialects.oracle as or_
 import sqlalchemy.dialects.postgresql as pg
 import sqlalchemy.dialects.sqlite as sl
 from pydantic import BaseModel, ConfigDict
 
-from boring_migrations.core.constants import EXCLUDED_COLUMN_TYPE_CLASSES
+from boring_migrations.core.constants import (
+    EXCLUDED_COLUMN_TYPE_CLASSES,
+    NON_SERIALIZABLE_TYPE_ATTRIBUTES,
+)
 
 type JsonValue = (
     bool | int | float | str | list[JsonValue] | Mapping[str, JsonValue] | None
@@ -56,7 +62,7 @@ def _discover_supported_column_types() -> tuple[_ColumnTypeClass, ...]:
     return tuple(
         dict.fromkeys(
             cast("_ColumnTypeClass", value)
-            for namespace in (sa, sl, pg)
+            for namespace in (sa, ms, my, or_, pg, sl)
             for name, value in vars(namespace).items()
             if not name.startswith("_")
             and inspect.isclass(value)
@@ -67,35 +73,29 @@ def _discover_supported_column_types() -> tuple[_ColumnTypeClass, ...]:
     )
 
 
-_PUBLIC_TYPE_ATTRIBUTES: Mapping[_ColumnTypeClass, tuple[str, ...]] = {
-    cast("_ColumnTypeClass", sqlalchemy_class): attributes
-    for sqlalchemy_class, attributes in (
-        (sa.String, ("length", "collation")),
-        (sa.Text, ("length", "collation")),
-        (sa.Unicode, ("length", "collation")),
-        (sa.UnicodeText, ("length", "collation")),
-        (sa.DateTime, ("timezone",)),
-        (sa.Time, ("timezone",)),
-        (sa.Numeric, ("precision", "scale", "asdecimal")),
-        (sa.DECIMAL, ("precision", "scale", "asdecimal")),
-        (sa.Float, ("precision", "asdecimal", "decimal_return_scale")),
-        (sa.DOUBLE, ("precision", "asdecimal", "decimal_return_scale")),
-        (sa.JSON, ("none_as_null",)),
-        (sa.UUID, ("as_uuid", "native_uuid")),
-        (sa.Uuid, ("as_uuid", "native_uuid")),
-        (sa.Interval, ("native", "second_precision", "day_precision")),
-        (sl.DATE, ("storage_format", "regexp")),
-        (sl.DATETIME, ("timezone",)),
-        (sl.TIME, ("timezone",)),
-        (sl.JSON, ("none_as_null",)),
-        (sl.JSONB, ("none_as_null",)),
-        (pg.JSON, ("none_as_null",)),
-        (pg.JSONB, ("none_as_null",)),
-        (pg.TIME, ("timezone", "precision")),
-        (pg.TIMESTAMP, ("timezone", "precision")),
-        (pg.DOMAIN, ("name", "collation", "not_null")),
+def _public_type_attributes(
+    *,
+    sqlalchemy_class: _ColumnTypeClass,
+    constructor: _ColumnTypeFactory,
+) -> tuple[str, ...]:
+    instance = constructor()
+    constructor_parameters = {
+        name
+        for name, parameter in inspect.signature(sqlalchemy_class).parameters.items()
+        if name != "self"
+        and parameter.kind
+        not in (
+            inspect.Parameter.VAR_POSITIONAL,
+            inspect.Parameter.VAR_KEYWORD,
+        )
+    }
+    owned_public_state = {name for name in vars(instance) if not name.startswith("_")}
+    return tuple(
+        sorted(
+            (constructor_parameters & owned_public_state)
+            - NON_SERIALIZABLE_TYPE_ATTRIBUTES
+        )
     )
-}
 
 
 TYPE_SUPPORT_MATRIX = tuple(
@@ -104,9 +104,11 @@ TYPE_SUPPORT_MATRIX = tuple(
         constructor=_get_type_constructor(
             sqlalchemy_class=sqlalchemy_class,
         ),
-        public_attributes=_PUBLIC_TYPE_ATTRIBUTES.get(
-            sqlalchemy_class,
-            (),
+        public_attributes=_public_type_attributes(
+            sqlalchemy_class=sqlalchemy_class,
+            constructor=_get_type_constructor(
+                sqlalchemy_class=sqlalchemy_class,
+            ),
         ),
     )
     for sqlalchemy_class in _discover_supported_column_types()

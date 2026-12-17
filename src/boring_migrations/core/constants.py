@@ -10,3 +10,15 @@ EXCLUDED_COLUMN_TYPE_CLASSES = frozenset(
         sa.types.Variant,
     )
 )
+
+NON_SERIALIZABLE_TYPE_ATTRIBUTES = frozenset(
+    (
+        "impl",
+        "item_type",
+        "data_type",
+        "pickler",
+        "comparator",
+        "protocol",
+        "use_blob",
+    )
+)

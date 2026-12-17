@@ -9,12 +9,18 @@ from enum import StrEnum
 from typing import Any, cast
 
 import sqlalchemy as sa
+import sqlalchemy.dialects.mssql as ms
+import sqlalchemy.dialects.mysql as my
+import sqlalchemy.dialects.oracle as or_
 import sqlalchemy.dialects.postgresql as pg
 import sqlalchemy.dialects.sqlite as sl
 from polyfactory.factories.pydantic_factory import ModelFactory
 from pydantic import BaseModel, ConfigDict, create_model
 
-from boring_migrations.core.constants import EXCLUDED_COLUMN_TYPE_CLASSES
+from boring_migrations.core.constants import (
+    EXCLUDED_COLUMN_TYPE_CLASSES,
+    NON_SERIALIZABLE_TYPE_ATTRIBUTES,
+)
 
 type ColumnType = sa.types.TypeEngine[object]
 type ColumnTypeClass = type[ColumnType]
@@ -66,13 +72,42 @@ def discover_column_type_classes() -> tuple[ColumnTypeClass, ...]:
     return tuple(
         dict.fromkeys(
             cast("ColumnTypeClass", value)
-            for namespace in (sa, sl, pg)
+            for namespace in (sa, ms, my, or_, pg, sl)
             for name, value in vars(namespace).items()
             if not name.startswith("_")
             and inspect.isclass(value)
             and issubclass(value, sa.types.TypeEngine)
             and value not in EXCLUDED_COLUMN_TYPE_CLASSES
             and not inspect.isabstract(cast("ColumnTypeClass", value))
+        )
+    )
+
+
+def inspect_public_attributes(
+    *,
+    sqlalchemy_class: ColumnTypeClass,
+) -> tuple[str, ...]:
+    """Inspect constructor parameters backed by public instance state."""
+    try:
+        instance = sqlalchemy_class()
+    except AssertionError, NotImplementedError, TypeError:
+        return ()
+
+    constructor_parameters = {
+        name
+        for name, parameter in inspect.signature(sqlalchemy_class).parameters.items()
+        if name != "self"
+        and parameter.kind
+        not in (
+            inspect.Parameter.VAR_POSITIONAL,
+            inspect.Parameter.VAR_KEYWORD,
+        )
+    }
+    owned_public_state = {name for name in vars(instance) if not name.startswith("_")}
+    return tuple(
+        sorted(
+            (constructor_parameters & owned_public_state)
+            - NON_SERIALIZABLE_TYPE_ATTRIBUTES
         )
     )
 
