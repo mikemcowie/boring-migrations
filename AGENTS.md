@@ -146,6 +146,8 @@ Before claiming completion:
 - Use `pathlib` for filesystem paths.
 - Keep import groups sorted through Ruff.
 - Use `Protocol`, dataclasses, or equivalent types only when they clarify the model.
+- Define dataclasses as `frozen=True, kw_only=True` unless a framework or existing
+  API explicitly requires another form.
 - Prefer Python 3.12+ `type` aliases over `typing.TypeAlias`.
 - Directly reference self-recursive type aliases in Python 3.12+; do not use
   stringified annotations solely to satisfy recursion.

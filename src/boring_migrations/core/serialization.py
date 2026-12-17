@@ -10,6 +10,8 @@ from typing import Self, cast
 import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict
 
+from boring_migrations.core.constants import EXCLUDED_COLUMN_TYPE_CLASSES
+
 type JsonValue = (
     bool | int | float | str | list[JsonValue] | Mapping[str, JsonValue] | None
 )
@@ -21,7 +23,7 @@ type _ColumnTypeClass = type[_ColumnType]
 type _ColumnTypeFactory = Callable[[], _ColumnType]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class TypeSupport:
     """Describe one public SQLAlchemy column type supported by serialization."""
 
@@ -44,16 +46,6 @@ def _array_constructor() -> _ColumnType:
     return cast("_ColumnType", sa.ARRAY(sa.Integer()))
 
 
-_EXCLUDED_COLUMN_TYPE_CLASSES = frozenset(
-    (
-        sa.types.TypeEngine,
-        sa.types.TypeDecorator,
-        sa.types.UserDefinedType,
-        sa.types.Variant,
-    )
-)
-
-
 def _discover_supported_column_types() -> tuple[_ColumnTypeClass, ...]:
     return tuple(
         dict.fromkeys(
@@ -62,7 +54,7 @@ def _discover_supported_column_types() -> tuple[_ColumnTypeClass, ...]:
             if not name.startswith("_")
             and inspect.isclass(value)
             and issubclass(value, sa.types.TypeEngine)
-            and value not in _EXCLUDED_COLUMN_TYPE_CLASSES
+            and value not in EXCLUDED_COLUMN_TYPE_CLASSES
             and not inspect.isabstract(cast("_ColumnTypeClass", value))
         )
     )
