@@ -147,11 +147,20 @@ Before claiming completion:
 - Avoid mutable default arguments and broad exception handlers.
 - Use `pathlib` for filesystem paths.
 - Keep import groups sorted through Ruff.
-- Use `TypeAlias`, `Protocol`, and dataclasses or equivalent only when they clarify
-  the model.
+- Use `Protocol`, dataclasses, or equivalent types only when they clarify the model.
+- Prefer Python 3.12+ `type` aliases over `typing.TypeAlias`.
+- Directly reference self-recursive type aliases in Python 3.12+; do not use
+  stringified annotations solely to satisfy recursion.
 - Use Pydantic models for domain entities that cross JSON or YAML boundaries.
 - Use Pydantic validation and serialization instead of implementing custom
   safe-deserialization or safe-serialization logic for domain entities.
+- Import SQLAlchemy as `import sqlalchemy as sa`.
+- Import dialect modules by convention:
+  - PostgreSQL: `import sqlalchemy.dialects.postgresql as pg`
+  - MySQL/MariaDB: `import sqlalchemy.dialects.mysql as my`
+  - SQLite: `import sqlalchemy.dialects.sqlite as sl`
+  - Use the two-letter lowercase dialect-name alias for other dialect modules.
+- Import SQLAlchemy modules normally except for `sqlalchemy` itself and dialect modules.
 - Make function arguments keyword-only unless a positional form creates natural
   grammar or a framework requires positional arguments. Boolean parameters must
   always be keyword-only.
@@ -174,6 +183,7 @@ Match project formatting; do not manually reformat unrelated files.
 - Keep fixtures and helper models small and reusable.
 - Do not assert implementation details when observable behavior is more meaningful.
 - Use descriptive test names that state the scenario and expected outcome.
+- Prefer short test names; put detailed behavioral context in the test docstring.
 
 ### Coverage Strategy
 
