@@ -73,7 +73,3 @@ Tests are organized generally in flat files reflecting the source tree.
 When we look at adding "integration tests" targeting operations via the CLI,
 we may split into tests/unit and tests/integration to describe this split, but defer this
 until it is required.
-
-
-
-
