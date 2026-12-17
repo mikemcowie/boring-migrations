@@ -2,20 +2,23 @@
 
 import inspect
 import json
-from collections.abc import Callable
-from typing import cast
+from typing import TYPE_CHECKING, cast
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 import pytest
 import sqlalchemy as sa
 
 from boring_migrations.core.serialization import (
+    TYPE_SUPPORT_MATRIX,
+    TypeSupport,
     deserialize_metadata,
     serialize_metadata,
 )
 
 type ColumnType = sa.types.TypeEngine[object]
 type ColumnTypeClass = type[ColumnType]
-type ColumnTypeFactory = Callable[[], ColumnType]
 
 EXCLUDED_COLUMN_TYPE_CLASSES = frozenset(
     (
@@ -39,7 +42,10 @@ def _is_public_column_type(*, name: str, value: object) -> bool:
     )
 
 
-def _discover_column_type_classes() -> dict[ColumnTypeClass, tuple[str, ...]]:
+def _discover_column_type_classes() -> Mapping[
+    ColumnTypeClass,
+    tuple[str, ...],
+]:
     public_column_types = tuple(
         (cast("ColumnTypeClass", value), name)
         for name, value in vars(sa).items()
@@ -57,30 +63,22 @@ def _discover_column_type_classes() -> dict[ColumnTypeClass, tuple[str, ...]]:
     }
 
 
-def _column_type_parameters() -> tuple[pytest.ParameterSet, ...]:
-    return tuple(
-        pytest.param(
-            column_type,
-            id="_".join(names),
-        )
-        for column_type, names in _discover_column_type_classes().items()
-    )
+def test_type_support_matrix_is_exhaustive() -> None:
+    """The support matrix contains every discovered public SQLAlchemy column type."""
+    discovered = frozenset(_discover_column_type_classes())
+    supported = frozenset(support.sqlalchemy_class for support in TYPE_SUPPORT_MATRIX)
+
+    assert supported == discovered
 
 
-def _column_type_factories() -> dict[ColumnTypeClass, ColumnTypeFactory]:
-    return {
-        cast("ColumnTypeClass", sa.ARRAY): lambda: cast(
-            "ColumnType",
-            sa.ARRAY(sa.Integer()),
-        ),
-    }
-
-
-@pytest.mark.parametrize("column_type_class", _column_type_parameters())
-def test_json_round_trip(column_type_class: ColumnTypeClass) -> None:
+@pytest.mark.parametrize(
+    "support",
+    TYPE_SUPPORT_MATRIX,
+    ids=lambda support: support.sqlalchemy_class.__name__,
+)
+def test_json_round_trip(*, support: TypeSupport) -> None:
     """JSON round-trip restores a table with one discovered SQLAlchemy column type."""
-    factory = _column_type_factories().get(column_type_class)
-    column_type = factory() if factory is not None else column_type_class()
+    column_type = support.constructor()
 
     source = sa.MetaData()
     sa.Table(
@@ -102,3 +100,10 @@ def test_json_round_trip(column_type_class: ColumnTypeClass) -> None:
     assert restored_table.c.id.primary_key is True
     assert restored_table.c.value.nullable is False
     assert type(restored_table.c.value.type) is type(source_table.c.value.type)
+
+    for attribute in support.public_attributes:
+        if hasattr(source_table.c.value.type, attribute):
+            assert getattr(restored_table.c.value.type, attribute) == getattr(
+                source_table.c.value.type,
+                attribute,
+            )

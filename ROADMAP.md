@@ -16,6 +16,13 @@ are explicitly accepted in the parameterization scheme when required.
 SQLite and PostgreSQL dialect-specific symbols are explicitly supported. MySQL/MariaDB, MSSQL,
 Oracle, and other dialects are deferred.
 
+The first round-trip slice covers the public SQLAlchemy column type classes and 0-argument
+constructors. Subsequent coverage should expand the serialized representation and tests to
+include each supported type's constructor parameters and options, including nested or parameterized
+types such as `ARRAY`.
+* TODO: Add introspective tests that verify each supported type's constructor parameters and public
+  attributes are represented explicitly, including exact argument and attribute allowlists.
+
 ## 0.0.3 - Serialization: Round-trip indexes and constraints
 
 The functionality of 0.0.2 is extended to indexes (including dialects), foreign and primary keys,
